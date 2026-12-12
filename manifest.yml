@@ -1,0 +1,109 @@
+# Ship Confidence Radar — Forge app manifest (SCAFFOLD)
+# ---------------------------------------------------------------------------
+# Created manually (no `forge login` yet) mirroring the official UI Kit
+# jira-project-page template structure. See PLAN.md for the setup checklist.
+#
+# IMPORTANT — app.id below is a PLACEHOLDER UUID. After `forge login`,
+# run `forge create` for real (or `forge register`) and replace it with the
+# app ID Forge assigns. Do NOT deploy with this placeholder.
+# ---------------------------------------------------------------------------
+modules:
+  jira:projectPage:
+    - key: ship-confidence-radar-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Ship Confidence Radar
+  jira:issuePanel:
+    - key: ship-confidence-radar-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Ship Confidence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: ship-confidence-agent
+      name: Ship Confidence Guide
+      description: Answers whether a release is safe to ship, using Teamwork Graph context.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Can we ship this release?
+        - What is blocking the release?
+        - Who owns the riskiest work?
+      actions:
+        - get-release-confidence
+  rovo:mcp:
+    - key: ship-confidence-mcp
+      name: Ship Confidence MCP
+      tools:
+        - get-release-confidence
+  action:
+    - key: get-release-confidence
+      name: Get release confidence
+      function: getReleaseConfidence
+      actionVerb: GET
+      description: >
+        Computes the 0-100 ship-confidence score for a Jira project release
+        scope (or a single issue), with a factor-by-factor decision log.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key to score, e.g. DEMO
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Single Jira issue key to score, e.g. DEMO-123
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getReleaseConfidence
+      handler: index.getReleaseConfidence
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: issue-panel
+    path: src/issue-panel/index.jsx
+  # Prompt resource: path is the DIRECTORY; the agent's `prompt:` field
+  # picks the file inside it as `resource:agent-prompt;prompt.md`.
+  - key: agent-prompt
+    path: src/agent-prompt
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - storage:app
+    # Teamwork Graph (Preview) — one scope per object type read, for
+    # both the object a query starts from and the objects it returns.
+    # An org admin must grant these when installing the app; a missing
+    # scope does NOT error — the query silently returns no rows for it.
+    # (Verified 7 Dec 2026 against the live scopes + curated-queries docs.
+    # `read:graph:issue-status:jira` is kept: status objects are returned
+    # nested inside JiraWorkItem. No project/page scopes: v1 queries no
+    # project or Confluence objects.)
+    - read:graph:issue:jira
+    - read:graph:issue-status:jira
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:goal:atlassian
+    - read:graph:pull-request:external
+    - read:graph:deployment:external
+app:
+  runtime:
+    name: nodejs24.x
+  # Real app id from `forge create` (7 Dec 2026).
+  id: ari:cloud:ecosystem::app/4a46e833-3d69-47d2-8600-a8614c5e60e7
+  # app.rovo — REQUIRED from 5 Jan 2027 for apps with rovo:mcp (changelog
+  # 27 Nov 2026). STAGED as a comment on purpose: Forge CLI 16.0.0
+  # (@forge/manifest 13.9.1) still REJECTS this field at lint/deploy
+  # (AppSchema additionalProperties: false). Uncomment the block below
+  # once a newer CLI accepts it, and re-deploy before 5 Jan 2027 —
+  # judging runs Jan–Feb 2027, so it must be live by then.
+  # rovo:
+  #   tag: shipconf
+  #   description: Release ship-confidence score from live Teamwork Graph context, with factor-by-factor evidence and blockers.
+  #   keywords: [release-confidence, ship-readiness, teamwork-graph, jira]
